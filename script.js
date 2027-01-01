@@ -1,24 +1,23 @@
 
+
 "use strict";
 
-/*
- MUSTARA CRM
- Initial browser-storage version.
- Production cloud database and secure authentication
- will be configured in the backend stage.
-*/
+/* =========================================
+   MUSTARA CRM
+   Local prototype - browser storage
+========================================= */
 
-const DB_KEY = "mustara_crm_v1";
-const SESSION_KEY = "mustara_session";
+const DB_KEY = "mustara_crm_database_v1";
+const SESSION_KEY = "mustara_crm_session";
 
-const emptyDB = {
+const emptyDatabase = {
   customers: [],
   products: [],
   movements: [],
   sales: [],
+  payments: [],
   expenses: [],
   suppliers: [],
-  payments: [],
   settings: {
     businessName: "MUSTARA",
     tagline: "Rooted in Beauty",
@@ -27,795 +26,975 @@ const emptyDB = {
   }
 };
 
-let db = loadDB();
+let db = loadDatabase();
 
-function loadDB() {
+function loadDatabase() {
   try {
-    const saved = localStorage.getItem(DB_KEY);
-    return saved ? { ...structuredClone(emptyDB), ...JSON.parse(saved) }
-      : structuredClone(emptyDB);
+    const saved = JSON.parse(localStorage.getItem(DB_KEY));
+    return saved ? { ...emptyDatabase, ...saved } : structuredClone(emptyDatabase);
   } catch {
-    return structuredClone(emptyDB);
+    return structuredClone(emptyDatabase);
   }
 }
 
-function saveDB() {
+function saveDatabase() {
   localStorage.setItem(DB_KEY, JSON.stringify(db));
   renderAll();
 }
 
-function id() {
-  return crypto.randomUUID();
-}
-
-function money(value) {
-  return "TZS " + Number(value || 0).toLocaleString("en-TZ");
+function makeId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
 
 function today() {
   return new Date().toISOString().slice(0, 10);
 }
 
-function safe(value) {
-  return String(value ?? "").replace(/[&<>"']/g, c => ({
+function money(value) {
+  return "TZS " + Number(value || 0).toLocaleString("en-TZ");
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",
     '"': "&quot;",
     "'": "&#39;"
-  })[c]);
-}
-
-function toast(message) {
-  document.querySelector(".toast")?.remove();
-  const el = document.createElement("div");
-  el.className = "toast";
-  el.textContent = message;
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 3000);
+  })[char]);
 }
 
 function formData(form) {
   return Object.fromEntries(new FormData(form).entries());
 }
 
-function number(value) {
-  const n = Number(value);
-  return Number.isFinite(n) ? n : 0;
+function resetForm(form) {
+  form.reset();
+  const idField = form.querySelector('[name="id"]');
+  if (idField) idField.value = "";
 }
 
-function stockOf(productId) {
-  const product = db.products.find(p => p.id === productId);
-  if (!product) return 0;
-
-  return number(product.openingStock) +
-    db.movements.filter(m => m.productId === productId)
-      .reduce((sum, m) => {
-        if (m.type === "in") return sum + number(m.quantity);
-        if (m.type === "out") return sum - number(m.quantity);
-        if (m.type === "adjustment") return number(m.quantity);
-        return sum;
-      }, 0) -
-    db.sales.filter(s => s.productId === productId && !s.reversed)
-      .reduce((sum, s) => sum + number(s.quantity), 0);
+function showMessage(message) {
+  alert(message);
 }
 
-function emptyList(message) {
-  return `<div class="empty-state">${safe(message)}</div>`;
-}
+/* =========================================
+   LOGIN
+   Prototype login only - not secure auth
+========================================= */
 
-function recordActions(type, record) {
-  return `
-    <div class="record-actions">
-      <button type="button" data-edit="${type}" data-id="${record.id}">Edit</button>
-      <button type="button" class="danger" data-delete="${type}" data-id="${record.id}">Delete</button>
-    </div>`;
-}
-
-/* LOGIN
-   Temporary local login only.
-   Replace with Supabase authentication before real customer data.
-*/
+const loginForm = document.getElementById("login-form");
 const loginScreen = document.getElementById("login-screen");
 const mainApp = document.getElementById("main-app");
 
-function showApp() {
-  loginScreen.hidden = true;
-  mainApp.hidden = false;
+function showApplication() {
+  if (loginScreen) loginScreen.hidden = true;
+  if (mainApp) mainApp.hidden = false;
   renderAll();
 }
 
 if (sessionStorage.getItem(SESSION_KEY) === "active") {
-  showApp();
+  showApplication();
 }
 
-document.getElementById("login-form").addEventListener("submit", e => {
-  e.preventDefault();
+loginForm?.addEventListener("submit", event => {
+  event.preventDefault();
 
   const email = document.getElementById("login-email").value.trim();
   const password = document.getElementById("login-password").value;
 
-  // Temporary local-only access.
-  // This is NOT secure authentication.
-  if (email && password.length >= 8) {
-    sessionStorage.setItem(SESSION_KEY, "active");
-    document.getElementById("login-error").textContent = "";
-    showApp();
-  } else {
+  if (!email || !password) {
     document.getElementById("login-error").textContent =
-      "Enter an email and a password of at least 8 characters.";
+      "Enter your email and password.";
+    return;
   }
+
+  // Temporary demonstration login.
+  // Replace with secure server-side authentication before real use.
+  sessionStorage.setItem(SESSION_KEY, "active");
+  document.getElementById("login-error").textContent = "";
+  showApplication();
 });
 
-document.getElementById("logout-button").addEventListener("click", () => {
+document.getElementById("logout-button")?.addEventListener("click", () => {
   sessionStorage.removeItem(SESSION_KEY);
-  mainApp.hidden = true;
-  loginScreen.hidden = false;
+  location.reload();
 });
 
-/* NAVIGATION */
+/* =========================================
+   PAGE NAVIGATION
+========================================= */
 
-document.getElementById("main-navigation").addEventListener("click", e => {
-  const button = e.target.closest("[data-page]");
-  if (!button) return;
+document.querySelectorAll("#main-navigation [data-page]").forEach(button => {
+  button.addEventListener("click", () => {
+    const page = button.dataset.page;
 
-  document.querySelectorAll(".sidebar nav button")
-    .forEach(b => b.classList.toggle("active", b === button));
+    document.querySelectorAll(".page").forEach(section => {
+      section.hidden = section.id !== "page-" + page;
+    });
 
-  document.querySelectorAll(".page").forEach(page => {
-    page.hidden = page.id !== "page-" + button.dataset.page;
+    document.querySelectorAll("#main-navigation [data-page]").forEach(item => {
+      item.classList.toggle("active", item === button);
+    });
+
+    renderAll();
   });
-
-  renderAll();
 });
 
-/* FORM OPEN/CLOSE */
+/* =========================================
+   FORM OPEN / CLOSE
+========================================= */
 
-document.addEventListener("click", e => {
-  const open = e.target.closest("[data-open-form]");
-  if (open) {
-    const form = document.getElementById(open.dataset.openForm);
-    form.hidden = false;
-    form.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
-  const cancel = e.target.closest("[data-cancel-form]");
-  if (cancel) {
-    const form = cancel.closest("form");
-    form.reset();
-    form.hidden = true;
-  }
+document.querySelectorAll("[data-open-form]").forEach(button => {
+  button.addEventListener("click", () => {
+    const form = document.getElementById(button.dataset.openForm);
+    if (form) form.hidden = false;
+  });
 });
 
-function resetForm(form) {
-  form.reset();
-  const hiddenId = form.querySelector('[name="id"]');
-  if (hiddenId) hiddenId.value = "";
-}
+document.querySelectorAll("[data-cancel-form]").forEach(button => {
+  button.addEventListener("click", () => {
+    const form = button.closest("form");
+    if (form) {
+      resetForm(form);
+      form.hidden = true;
+    }
+  });
+});
 
-/* CUSTOMERS */
+/* =========================================
+   CUSTOMER MANAGEMENT
+========================================= */
 
 const customerForm = document.getElementById("customer-form");
 
-customerForm.addEventListener("submit", e => {
-  e.preventDefault();
+customerForm?.addEventListener("submit", event => {
+  event.preventDefault();
   const data = formData(customerForm);
 
-  if (!data.name.trim() || !data.phone.trim()) {
-    return toast("Customer name and phone are required.");
-  }
+  const existing = db.customers.find(item => item.id === data.id);
 
-  if (data.id) {
-    const index = db.customers.findIndex(x => x.id === data.id);
-    if (index >= 0) db.customers[index] = { ...db.customers[index], ...data };
+  if (existing) {
+    Object.assign(existing, data);
   } else {
-    db.customers.push({
-      ...data,
-      id: id(),
-      createdAt: new Date().toISOString()
-    });
+    db.customers.push({ ...data, id: makeId() });
   }
 
   resetForm(customerForm);
   customerForm.hidden = true;
-  saveDB();
-  toast("Customer saved.");
+  saveDatabase();
 });
 
-function renderCustomers() {
-  const search = document.getElementById("customer-search").value.toLowerCase();
+document.getElementById("customer-search")?.addEventListener("input", renderCustomers);
 
-  const list = db.customers.filter(c =>
-    [c.name, c.phone, c.region, c.district, c.skinConcerns, c.hairConcerns]
-      .join(" ").toLowerCase().includes(search)
+function renderCustomers() {
+  const container = document.getElementById("customers-list");
+  if (!container) return;
+
+  const query = (document.getElementById("customer-search")?.value || "")
+    .toLowerCase();
+
+  const customers = db.customers.filter(customer =>
+    [customer.name, customer.phone, customer.region]
+      .some(value => String(value || "").toLowerCase().includes(query))
   );
 
-  document.getElementById("customers-list").innerHTML = list.length
-    ? list.map(c => `
-      <article class="record-card">
-        <h3>${safe(c.name)}</h3>
-        <p>Phone: ${safe(c.phone)}</p>
-        <p>Location: ${safe([c.region, c.district, c.area].filter(Boolean).join(", "))}</p>
-        <p>Skin type: ${safe(c.skinType)}</p>
-        <p>Skin concerns: ${safe(c.skinConcerns)}</p>
-        <p>Hair type: ${safe(c.hairType)}</p>
-        <p>Hair concerns: ${safe(c.hairConcerns)}</p>
-        <p>Allergies: ${safe(c.allergies)}</p>
-        <p>Current products: ${safe(c.currentProducts)}</p>
-        <p>Previous products: ${safe(c.previousProducts)}</p>
-        <p>Problem products: ${safe(c.problemProducts)}</p>
-        <p>Preferences: ${safe(c.preferences)}</p>
-        <p>Status: ${safe(c.status)}</p>
-        <p>Notes: ${safe(c.notes)}</p>
-        <p>Purchases: ${db.sales.filter(s => s.customerId === c.id && !s.reversed).length}</p>
-        ${recordActions("customer", c)}
-      </article>`).join("")
-    : emptyList("No customers found.");
+  container.innerHTML = customers.length ? customers.map(customer => `
+    <article class="record-card">
+      <div>
+        <h3>${escapeHTML(customer.name)}</h3>
+        <p>${escapeHTML(customer.phone)}</p>
+        <p>${escapeHTML(customer.region)} ${escapeHTML(customer.district)}</p>
+        <p>Skin: ${escapeHTML(customer.skinType || "Not recorded")}</p>
+        <p>Status: ${escapeHTML(customer.status || "New")}</p>
+      </div>
+      <div class="record-actions">
+        <button type="button" data-edit-customer="${customer.id}">Edit</button>
+        <button type="button" class="danger" data-delete-customer="${customer.id}">Delete</button>
+      </div>
+    </article>
+  `).join("") : "<p>No customers found.</p>";
 }
 
-document.getElementById("customer-search").addEventListener("input", renderCustomers);
+document.addEventListener("click", event => {
+  const editButton = event.target.closest("[data-edit-customer]");
+  const deleteButton = event.target.closest("[data-delete-customer]");
 
-/* PRODUCTS */
+  if (editButton) {
+    const customer = db.customers.find(item => item.id === editButton.dataset.editCustomer);
+    if (!customer) return;
+
+    customerForm.hidden = false;
+    Object.entries(customer).forEach(([key, value]) => {
+      if (customerForm.elements[key]) customerForm.elements[key].value = value ?? "";
+    });
+    customerForm.scrollIntoView({ behavior: "smooth" });
+  }
+
+  if (deleteButton) {
+    const id = deleteButton.dataset.deleteCustomer;
+    if (!confirm("Delete this customer?")) return;
+    db.customers = db.customers.filter(item => item.id !== id);
+    saveDatabase();
+  }
+});
+
+/* =========================================
+   PRODUCT MANAGEMENT
+========================================= */
 
 const productForm = document.getElementById("product-form");
 
-productForm.addEventListener("submit", e => {
-  e.preventDefault();
+productForm?.addEventListener("submit", event => {
+  event.preventDefault();
   const data = formData(productForm);
+  const existing = db.products.find(item => item.id === data.id);
 
-  if (!data.name.trim()) return toast("Product name is required.");
-
-  if (data.id) {
-    const index = db.products.findIndex(p => p.id === data.id);
-    if (index >= 0) {
-      const old = db.products[index];
-      db.products[index] = { ...old, ...data };
-    }
+  if (existing) {
+    const oldOpeningStock = Number(existing.openingStock || 0);
+    Object.assign(existing, data);
+    existing.stock = Number(existing.stock ?? oldOpeningStock);
   } else {
     db.products.push({
       ...data,
-      id: id(),
-      openingStock: number(data.openingStock)
+      id: makeId(),
+      stock: Number(data.openingStock || 0)
     });
   }
 
   resetForm(productForm);
   productForm.hidden = true;
-  saveDB();
-  toast("Product saved.");
+  saveDatabase();
 });
 
-function renderProducts() {
-  const search = document.getElementById("product-search").value.toLowerCase();
+document.getElementById("product-search")?.addEventListener("input", renderProducts);
 
-  const list = db.products.filter(p =>
-    [p.name, p.brand, p.category, p.sku].join(" ").toLowerCase().includes(search)
+function renderProducts() {
+  const container = document.getElementById("products-list");
+  if (!container) return;
+
+  const query = (document.getElementById("product-search")?.value || "").toLowerCase();
+
+  const products = db.products.filter(product =>
+    [product.name, product.brand, product.category, product.sku]
+      .some(value => String(value || "").toLowerCase().includes(query))
   );
 
-  document.getElementById("products-list").innerHTML = list.length
-    ? list.map(p => `
-      <article class="record-card">
-        <h3>${safe(p.name)}</h3>
-        <p>Brand: ${safe(p.brand)}</p>
-        <p>Category: ${safe(p.category)}</p>
-        <p>SKU: ${safe(p.sku)}</p>
-        <p>Buying price: ${money(p.buyPrice)}</p>
-        <p>Selling price: ${money(p.sellPrice)}</p>
-        <p>Wholesale: ${money(p.wholesalePrice)}</p>
-        <p>Current stock: <strong>${stockOf(p.id)}</strong></p>
-        <p>Expiry: ${safe(p.expiryDate)}</p>
-        <p>Batch: ${safe(p.batchNumber)}</p>
-        <p>Ingredients: ${safe(p.ingredients)}</p>
-        <p>Directions: ${safe(p.directions)}</p>
-        <p>Warnings: ${safe(p.warnings)}</p>
-        <p>Description: ${safe(p.description)}</p>
-        ${recordActions("product", p)}
-      </article>`).join("")
-    : emptyList("No products found.");
+  container.innerHTML = products.length ? products.map(product => `
+    <article class="record-card">
+      <div>
+        <h3>${escapeHTML(product.name)}</h3>
+        <p>${escapeHTML(product.brand)} · ${escapeHTML(product.category)}</p>
+        <p>Buying: ${money(product.buyPrice)}</p>
+        <p>Selling: ${money(product.sellPrice)}</p>
+        <p>Available stock: <strong>${Number(product.stock || 0)}</strong></p>
+        <p>Expiry: ${escapeHTML(product.expiryDate || "Not recorded")}</p>
+      </div>
+      <div class="record-actions">
+        <button type="button" data-edit-product="${product.id}">Edit</button>
+        <button type="button" class="danger" data-delete-product="${product.id}">Delete</button>
+      </div>
+    </article>
+  `).join("") : "<p>No products found.</p>";
 }
 
-document.getElementById("product-search").addEventListener("input", renderProducts);
+document.addEventListener("click", event => {
+  const editButton = event.target.closest("[data-edit-product]");
+  const deleteButton = event.target.closest("[data-delete-product]");
 
-/* STOCK */
+  if (editButton) {
+    const product = db.products.find(item => item.id === editButton.dataset.editProduct);
+    if (!product) return;
 
-document.getElementById("stock-form").addEventListener("submit", e => {
-  e.preventDefault();
-  const data = formData(e.currentTarget);
-  const qty = number(data.quantity);
-
-  if (qty <= 0) return toast("Enter a valid quantity.");
-
-  if (data.type === "out" && qty > stockOf(data.productId)) {
-    return toast("Not enough stock available.");
+    productForm.hidden = false;
+    Object.entries(product).forEach(([key, value]) => {
+      if (productForm.elements[key]) productForm.elements[key].value = value ?? "";
+    });
+    productForm.scrollIntoView({ behavior: "smooth" });
   }
 
-  if (data.type === "adjustment" && qty < 0) {
-    return toast("Adjustment cannot be negative.");
+  if (deleteButton) {
+    const id = deleteButton.dataset.deleteProduct;
+    if (!confirm("Delete this product?")) return;
+    db.products = db.products.filter(item => item.id !== id);
+    saveDatabase();
+  }
+});
+
+/* =========================================
+   SELECT OPTIONS
+========================================= */
+
+function fillSelect(id, items, labelFunction, firstOption = null) {
+  const select = document.getElementById(id);
+  if (!select) return;
+
+  const previousValue = select.value;
+  select.innerHTML = "";
+
+  if (firstOption) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = firstOption;
+    select.appendChild(option);
   }
 
-  db.movements.push({ ...data, id: id(), quantity: qty });
-  e.currentTarget.reset();
-  saveDB();
-  toast("Stock movement saved.");
+  items.forEach(item => {
+    const option = document.createElement("option");
+    option.value = item.id;
+    option.textContent = labelFunction(item);
+    select.appendChild(option);
+  });
+
+  if ([...select.options].some(option => option.value === previousValue)) {
+    select.value = previousValue;
+  }
+}
+
+function renderSelects() {
+  fillSelect("stock-product", db.products,
+    item => `${item.name} (Stock: ${item.stock || 0})`);
+
+  fillSelect("sale-product", db.products,
+    item => `${item.name} (Stock: ${item.stock || 0})`);
+
+  fillSelect("sale-customer", db.customers,
+    item => `${item.name} - ${item.phone}`, "Walk-in Customer");
+
+  fillSelect("payment-customer", db.customers,
+    item => `${item.name} - ${item.phone}`);
+}
+
+/* =========================================
+   INVENTORY
+========================================= */
+
+document.getElementById("stock-form")?.addEventListener("submit", event => {
+  event.preventDefault();
+
+  const form = event.currentTarget;
+  const data = formData(form);
+  const product = db.products.find(item => item.id === data.productId);
+  const quantity = Number(data.quantity);
+
+  if (!product || quantity <= 0) {
+    showMessage("Select a valid product and quantity.");
+    return;
+  }
+
+  if (data.type === "out" && quantity > Number(product.stock || 0)) {
+    showMessage("Not enough stock available.");
+    return;
+  }
+
+  if (data.type === "in") {
+    product.stock = Number(product.stock || 0) + quantity;
+  } else if (data.type === "out") {
+    product.stock = Number(product.stock || 0) - quantity;
+  } else {
+    product.stock = quantity;
+  }
+
+  db.movements.push({
+    id: makeId(),
+    productId: product.id,
+    productName: product.name,
+    type: data.type,
+    quantity,
+    reason: data.reason,
+    date: data.date
+  });
+
+  resetForm(form);
+  saveDatabase();
 });
 
 function renderInventory() {
-  const productOptions = db.products.map(p =>
-    `<option value="${p.id}">${safe(p.name)} — Stock: ${stockOf(p.id)}</option>`
-  ).join("");
+  const inventory = document.getElementById("inventory-list");
+  const history = document.getElementById("stock-movement-history");
 
-  document.getElementById("stock-product").innerHTML =
-    '<option value="">Select product</option>' + productOptions;
+  if (inventory) {
+    inventory.innerHTML = "<h3>Current Stock</h3>" +
+      db.products.map(product => `
+        <article class="record-card">
+          <div>
+            <strong>${escapeHTML(product.name)}</strong>
+            <p>Stock: ${Number(product.stock || 0)}</p>
+            <p>Minimum: ${Number(product.minimumStock || 0)}</p>
+          </div>
+        </article>
+      `).join("");
+  }
 
-  document.getElementById("sale-product").innerHTML =
-    '<option value="">Select product</option>' + productOptions;
-
-  document.getElementById("inventory-list").innerHTML =
-    db.products.length ? db.products.map(p => {
-      const stock = stockOf(p.id);
-      const low = stock <= number(p.minimumStock);
-      return `<article class="record-card">
-        <h3>${safe(p.name)}</h3>
-        <p>Available: <strong>${stock}</strong></p>
-        <p>${low ? '<span class="status warning">Low stock</span>' :
-          '<span class="status success">Stock available</span>'}</p>
-      </article>`;
-    }).join("") : emptyList("No products registered.");
-
-  document.getElementById("stock-movement-history").innerHTML =
-    "<h3>Stock Movement History</h3>" +
-    (db.movements.length ? db.movements.slice().reverse().map(m => {
-      const p = db.products.find(x => x.id === m.productId);
-      return `<article class="record-card">
-        <p>${safe(p?.name || "Deleted product")}</p>
-        <p>${safe(m.type)} — ${safe(m.quantity)}</p>
-        <p>${safe(m.reason)} — ${safe(m.date)}</p>
-      </article>`;
-    }).join("") : emptyList("No stock movements."));
+  if (history) {
+    history.innerHTML = "<h3>Stock Movement History</h3>" +
+      (db.movements.slice().reverse().map(item => `
+        <article class="record-card">
+          <div>
+            <strong>${escapeHTML(item.productName)}</strong>
+            <p>${escapeHTML(item.type)}: ${item.quantity}</p>
+            <p>${escapeHTML(item.reason)} · ${escapeHTML(item.date)}</p>
+          </div>
+        </article>
+      `).join("") || "<p>No stock movements recorded.</p>");
+  }
 }
 
-/* SALES */
+/* =========================================
+   SALES
+========================================= */
 
-document.getElementById("sale-form").addEventListener("submit", e => {
-  e.preventDefault();
-  const data = formData(e.currentTarget);
-  const product = db.products.find(p => p.id === data.productId);
+document.getElementById("sale-product")?.addEventListener("change", event => {
+  const product = db.products.find(item => item.id === event.target.value);
+  const priceInput = document.querySelector('#sale-form [name="unitPrice"]');
+  if (product && priceInput) priceInput.value = product.sellPrice || 0;
+});
 
-  if (!product) return toast("Select a valid product.");
+document.getElementById("sale-form")?.addEventListener("submit", event => {
+  event.preventDefault();
 
-  const qty = number(data.quantity);
-  const price = number(data.unitPrice);
-  const discount = number(data.discount);
-  const total = qty * price - discount;
-  const paid = number(data.amountPaid);
+  const form = event.currentTarget;
+  const data = formData(form);
+  const product = db.products.find(item => item.id === data.productId);
 
-  if (qty <= 0 || price < 0 || discount < 0 || total < 0) {
-    return toast("Check quantity, price and discount.");
+  const quantity = Number(data.quantity);
+  const unitPrice = Number(data.unitPrice);
+  const discount = Number(data.discount || 0);
+  const amountPaid = Number(data.amountPaid);
+  const total = Math.max(0, quantity * unitPrice - discount);
+
+  if (!product || quantity <= 0 || quantity > Number(product.stock || 0)) {
+    showMessage("Invalid product or insufficient stock.");
+    return;
   }
 
-  if (qty > stockOf(product.id)) {
-    return toast("Insufficient stock.");
+  if (discount > quantity * unitPrice || amountPaid > total) {
+    showMessage("Check discount and amount paid.");
+    return;
   }
 
-  if (paid < 0 || paid > total) {
-    return toast("Amount paid must be between zero and total.");
-  }
+  const customer = db.customers.find(item => item.id === data.customerId);
 
   db.sales.push({
-    ...data,
-    id: id(),
-    quantity: qty,
-    unitPrice: price,
+    id: makeId(),
+    customerId: data.customerId,
+    customerName: customer?.name || "Walk-in Customer",
+    productId: product.id,
+    productName: product.name,
+    quantity,
+    unitPrice,
     discount,
     total,
-    amountPaid: paid,
-    balance: total - paid,
-    cost: qty * number(product.buyPrice),
-    reversed: false
+    amountPaid,
+    balance: total - amountPaid,
+    paymentMethod: data.paymentMethod,
+    date: data.date,
+    notes: data.notes
   });
 
-  e.currentTarget.reset();
-  saveDB();
-  toast("Sale recorded.");
+  product.stock = Number(product.stock || 0) - quantity;
+
+  db.movements.push({
+    id: makeId(),
+    productId: product.id,
+    productName: product.name,
+    type: "out",
+    quantity,
+    reason: "Sale",
+    date: data.date
+  });
+
+  resetForm(form);
+  saveDatabase();
 });
 
 function renderSales() {
-  document.getElementById("sale-customer").innerHTML =
-    '<option value="">Walk-in Customer</option>' +
-    db.customers.map(c => `<option value="${c.id}">${safe(c.name)}</option>`).join("");
+  const container = document.getElementById("sales-list");
+  const recent = document.getElementById("recent-sales");
 
-  document.getElementById("sales-list").innerHTML =
-    db.sales.length ? db.sales.slice().reverse().map(s => {
-      const p = db.products.find(x => x.id === s.productId);
-      const c = db.customers.find(x => x.id === s.customerId);
-      return `<article class="record-card">
-        <h3>${safe(p?.name || "Product")}</h3>
-        <p>Customer: ${safe(c?.name || "Walk-in")}</p>
-        <p>Date: ${safe(s.date)}</p>
-        <p>Quantity: ${s.quantity}</p>
-        <p>Total: ${money(s.total)}</p>
-        <p>Paid: ${money(s.amountPaid)}</p>
-        <p>Balance: ${money(s.balance)}</p>
-        <p>${s.reversed ? '<span class="status danger">Reversed</span>' :
-          '<span class="status success">Completed</span>'}</p>
-        ${!s.reversed ? `<div class="record-actions">
-          <button class="danger" data-reverse-sale="${s.id}">Reverse Sale</button>
-        </div>` : ""}
-      </article>`;
-    }).join("") : emptyList("No sales recorded.");
+  const html = db.sales.slice().reverse().map(sale => `
+    <article class="record-card">
+      <div>
+        <strong>${escapeHTML(sale.productName)}</strong>
+        <p>Customer: ${escapeHTML(sale.customerName)}</p>
+        <p>Quantity: ${sale.quantity} · Total: ${money(sale.total)}</p>
+        <p>Paid: ${money(sale.amountPaid)} · Balance: ${money(sale.balance)}</p>
+        <p>${escapeHTML(sale.date)}</p>
+      </div>
+    </article>
+  `).join("") || "<p>No sales recorded.</p>";
+
+  if (container) container.innerHTML = html;
+  if (recent) recent.innerHTML = html;
 }
 
-/* FINANCE AND CUSTOMER PAYMENTS */
+/* =========================================
+   CUSTOMER PAYMENTS
+========================================= */
 
-document.getElementById("payment-form").addEventListener("submit", e => {
-  e.preventDefault();
-  const data = formData(e.currentTarget);
-  const customer = db.customers.find(c => c.id === data.customerId);
-  const amount = number(data.amount);
+document.getElementById("payment-form")?.addEventListener("submit", event => {
+  event.preventDefault();
 
-  if (!customer || amount <= 0) return toast("Check customer and amount.");
+  const form = event.currentTarget;
+  const data = formData(form);
+  const customer = db.customers.find(item => item.id === data.customerId);
 
-  db.payments.push({ ...data, id: id(), amount });
-  e.currentTarget.reset();
-  saveDB();
-  toast("Payment recorded.");
+  if (!customer) {
+    showMessage("Select a customer.");
+    return;
+  }
+
+  let remaining = Number(data.amount);
+  const relatedSales = db.sales.filter(sale =>
+    sale.customerId === customer.id && sale.balance > 0
+  );
+
+  for (const sale of relatedSales) {
+    const applied = Math.min(remaining, sale.balance);
+    sale.balance -= applied;
+    sale.amountPaid += applied;
+    remaining -= applied;
+    if (remaining <= 0) break;
+  }
+
+  db.payments.push({
+    id: makeId(),
+    customerId: customer.id,
+    customerName: customer.name,
+    amount: Number(data.amount),
+    method: data.method,
+    date: data.date
+  });
+
+  resetForm(form);
+  saveDatabase();
+
+  if (remaining > 0) {
+    showMessage("Payment saved. Some amount was not matched to an outstanding sale.");
+  }
 });
 
-function renderFinance() {
-  document.getElementById("payment-customer").innerHTML =
-    '<option value="">Select customer</option>' +
-    db.customers.map(c => `<option value="${c.id}">${safe(c.name)}</option>`).join("");
+function renderPayments() {
+  const container = document.getElementById("payments-list");
+  if (!container) return;
 
-  const outstanding = db.sales.filter(s => !s.reversed)
-    .reduce((sum, s) => sum + number(s.balance), 0);
-
-  document.getElementById("finance-summary").innerHTML = `
-    <div class="dashboard-grid">
-      <article class="stat-card"><span>Outstanding Sale Balances</span><strong>${money(outstanding)}</strong></article>
-      <article class="stat-card"><span>Recorded Payments</span><strong>${money(db.payments.reduce((a,p)=>a+number(p.amount),0))}</strong></article>
-    </div>`;
-
-  document.getElementById("payments-list").innerHTML =
-    db.payments.slice().reverse().map(p => {
-      const c = db.customers.find(x => x.id === p.customerId);
-      return `<article class="record-card">
-        <p>${safe(c?.name || "Customer")}</p>
-        <p>${money(p.amount)} — ${safe(p.method)} — ${safe(p.date)}</p>
-      </article>`;
-    }).join("") || emptyList("No payments recorded.");
+  container.innerHTML = db.payments.slice().reverse().map(payment => `
+    <article class="record-card">
+      <div>
+        <strong>${escapeHTML(payment.customerName)}</strong>
+        <p>${money(payment.amount)} · ${escapeHTML(payment.method)}</p>
+        <p>${escapeHTML(payment.date)}</p>
+      </div>
+    </article>
+  `).join("") || "<p>No payments recorded.</p>";
 }
 
-/* EXPENSES */
+/* =========================================
+   EXPENSES
+========================================= */
 
-document.getElementById("expense-form").addEventListener("submit", e => {
-  e.preventDefault();
-  const data = formData(e.currentTarget);
+document.getElementById("expense-form")?.addEventListener("submit", event => {
+  event.preventDefault();
 
-  if (number(data.amount) <= 0) return toast("Enter a valid expense amount.");
+  const form = event.currentTarget;
+  const data = formData(form);
 
-  db.expenses.push({ ...data, id: id(), amount: number(data.amount) });
-  e.currentTarget.reset();
-  saveDB();
-  toast("Expense saved.");
+  db.expenses.push({
+    ...data,
+    id: makeId(),
+    amount: Number(data.amount)
+  });
+
+  resetForm(form);
+  saveDatabase();
 });
 
 function renderExpenses() {
-  document.getElementById("expenses-list").innerHTML =
-    db.expenses.slice().reverse().map(x => `
-      <article class="record-card">
-        <h3>${safe(x.name)}</h3>
-        <p>${safe(x.category)} — ${money(x.amount)}</p>
-        <p>${safe(x.date)} — ${safe(x.notes)}</p>
-        <button class="danger" data-delete="expense" data-id="${x.id}">Delete</button>
-      </article>`).join("") || emptyList("No expenses recorded.");
+  const container = document.getElementById("expenses-list");
+  if (!container) return;
+
+  container.innerHTML = db.expenses.slice().reverse().map(expense => `
+    <article class="record-card">
+      <div>
+        <strong>${escapeHTML(expense.name)}</strong>
+        <p>${escapeHTML(expense.category)} · ${money(expense.amount)}</p>
+        <p>${escapeHTML(expense.date)}</p>
+        <p>${escapeHTML(expense.notes)}</p>
+      </div>
+    </article>
+  `).join("") || "<p>No expenses recorded.</p>";
 }
 
-/* SUPPLIERS */
+/* =========================================
+   SUPPLIERS
+========================================= */
 
-document.getElementById("supplier-form").addEventListener("submit", e => {
-  e.preventDefault();
-  const data = formData(e.currentTarget);
+document.getElementById("supplier-form")?.addEventListener("submit", event => {
+  event.preventDefault();
 
-  if (!data.name.trim()) return toast("Supplier name is required.");
+  const form = event.currentTarget;
+  const data = formData(form);
+  const existing = db.suppliers.find(item => item.id === data.id);
 
-  if (data.id) {
-    const i = db.suppliers.findIndex(x => x.id === data.id);
-    if (i >= 0) db.suppliers[i] = { ...db.suppliers[i], ...data };
-  } else {
-    db.suppliers.push({ ...data, id: id() });
-  }
+  if (existing) Object.assign(existing, data);
+  else db.suppliers.push({ ...data, id: makeId() });
 
-  resetForm(e.currentTarget);
-  saveDB();
-  toast("Supplier saved.");
+  resetForm(form);
+  saveDatabase();
 });
 
 function renderSuppliers() {
-  document.getElementById("suppliers-list").innerHTML =
-    db.suppliers.map(s => `
-      <article class="record-card">
-        <h3>${safe(s.name)}</h3>
-        <p>${safe(s.phone)} — ${safe(s.location)}</p>
-        <p>${safe(s.products)}</p>
-        ${recordActions("supplier", s)}
-      </article>`).join("") || emptyList("No suppliers registered.");
+  const container = document.getElementById("suppliers-list");
+  if (!container) return;
+
+  container.innerHTML = db.suppliers.map(supplier => `
+    <article class="record-card">
+      <div>
+        <strong>${escapeHTML(supplier.name)}</strong>
+        <p>${escapeHTML(supplier.phone)} · ${escapeHTML(supplier.location)}</p>
+        <p>${escapeHTML(supplier.products)}</p>
+        <p>${escapeHTML(supplier.paymentNotes)}</p>
+      </div>
+      <button type="button" data-delete-supplier="${supplier.id}" class="danger">Delete</button>
+    </article>
+  `).join("") || "<p>No suppliers recorded.</p>";
 }
 
-/* MARKETING */
+document.addEventListener("click", event => {
+  const button = event.target.closest("[data-delete-supplier]");
+  if (!button) return;
+
+  if (!confirm("Delete this supplier?")) return;
+
+  db.suppliers = db.suppliers.filter(item => item.id !== button.dataset.deleteSupplier);
+  saveDatabase();
+});
+
+/* =========================================
+   FINANCE & DASHBOARD
+========================================= */
+
+function totalSales() {
+  return db.sales.reduce((sum, sale) => sum + Number(sale.total || 0), 0);
+}
+
+function totalCostOfGoods() {
+  return db.sales.reduce((sum, sale) => {
+    const product = db.products.find(item => item.id === sale.productId);
+    return sum + Number(product?.buyPrice || 0) * Number(sale.quantity || 0);
+  }, 0);
+}
+
+function totalExpenses() {
+  return db.expenses.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+}
+
+function totalDebts() {
+  return db.sales.reduce((sum, sale) => sum + Number(sale.balance || 0), 0);
+}
+
+function renderDashboard() {
+  const setText = (id, value) => {
+    const element = document.getElementById(id);
+    if (element) element.textContent = value;
+  };
+
+  const revenue = totalSales();
+  const grossProfit = revenue - totalCostOfGoods();
+  const netProfit = grossProfit - totalExpenses();
+  const stock = db.products.reduce((sum, item) => sum + Number(item.stock || 0), 0);
+  const lowStock = db.products.filter(item =>
+    Number(item.stock || 0) <= Number(item.minimumStock || 0)
+  );
+
+  setText("total-customers", db.customers.length);
+  setText("total-products", db.products.length);
+  setText("total-stock", stock);
+  setText("total-revenue", money(revenue));
+  setText("gross-profit", money(grossProfit));
+  setText("net-profit", money(netProfit));
+  setText("customer-debts", money(totalDebts()));
+  setText("low-stock-count", lowStock.length);
+
+  const alerts = document.getElementById("dashboard-stock-alerts");
+  if (alerts) {
+    alerts.innerHTML = lowStock.map(item => `
+      <p>${escapeHTML(item.name)} — Stock: ${Number(item.stock || 0)}</p>
+    `).join("") || "<p>No low stock alerts.</p>";
+  }
+}
+
+function renderFinance() {
+  const container = document.getElementById("finance-summary");
+  if (!container) return;
+
+  const revenue = totalSales();
+  const cost = totalCostOfGoods();
+  const expenses = totalExpenses();
+
+  container.innerHTML = `
+    <div class="dashboard-grid">
+      <article class="stat-card"><span>Revenue</span><strong>${money(revenue)}</strong></article>
+      <article class="stat-card"><span>Cost of Goods Sold</span><strong>${money(cost)}</strong></article>
+      <article class="stat-card"><span>Gross Profit</span><strong>${money(revenue - cost)}</strong></article>
+      <article class="stat-card"><span>Expenses</span><strong>${money(expenses)}</strong></article>
+      <article class="stat-card"><span>Net Profit</span><strong>${money(revenue - cost - expenses)}</strong></article>
+      <article class="stat-card"><span>Outstanding Debts</span><strong>${money(totalDebts())}</strong></article>
+    </div>
+  `;
+}
+
+/* =========================================
+   MARKETING
+========================================= */
 
 function renderMarketing() {
-  const groups = ["New", "Active", "Returning", "VIP", "Inactive", "Potential"];
-  document.getElementById("customer-segments").innerHTML =
-    groups.map(status => {
-      const count = db.customers.filter(c => c.status === status).length;
-      return `<p>${safe(status)} customers: <strong>${count}</strong></p>`;
-    }).join("");
+  const segments = document.getElementById("customer-segments");
+  const followups = document.getElementById("marketing-followups");
 
-  const inactive = db.customers.filter(c => {
-    const purchases = db.sales.filter(s => s.customerId === c.id && !s.reversed);
-    if (!purchases.length) return true;
-    const last = purchases.map(s => s.date).sort().at(-1);
-    return (Date.now() - new Date(last).getTime()) / 86400000 >= 30;
-  });
+  if (segments) {
+    const counts = {};
+    db.customers.forEach(customer => {
+      const status = customer.status || "New";
+      counts[status] = (counts[status] || 0) + 1;
+    });
 
-  document.getElementById("marketing-followups").innerHTML =
-    "<h3>Customers to Follow Up</h3>" +
-    (inactive.map(c => `<p>${safe(c.name)} — ${safe(c.phone)}</p>`).join("") ||
-      emptyList("No follow-ups pending."));
+    segments.innerHTML = Object.entries(counts).map(([status, count]) =>
+      `<p>${escapeHTML(status)}: ${count}</p>`
+    ).join("") || "<p>No customer segments yet.</p>";
+  }
+
+  if (followups) {
+    followups.innerHTML = "<h3>Customer Follow-up List</h3>" +
+      db.customers.filter(customer =>
+        ["New", "Potential", "Inactive"].includes(customer.status)
+      ).map(customer => `
+        <p>${escapeHTML(customer.name)} — ${escapeHTML(customer.phone)}</p>
+      `).join("") || "<p>No follow-ups pending.</p>";
+  }
 }
 
-document.getElementById("prepare-marketing-message").addEventListener("click", () => {
-  const message = document.getElementById("marketing-message").value.trim();
-  if (!message) return toast("Write a message first.");
+document.getElementById("prepare-marketing-message")?.addEventListener("click", () => {
+  const message = document.getElementById("marketing-message")?.value || "";
+  if (!message.trim()) {
+    showMessage("Write a message first.");
+    return;
+  }
 
   const url = "https://wa.me/?text=" + encodeURIComponent(message);
   window.open(url, "_blank", "noopener");
 });
 
-/* REPORTS */
+/* =========================================
+   REPORTS
+========================================= */
 
-function reportData() {
-  const start = document.getElementById("report-start").value;
-  const end = document.getElementById("report-end").value;
+function filteredSales() {
+  const start = document.getElementById("report-start")?.value;
+  const end = document.getElementById("report-end")?.value;
 
-  return db.sales.filter(s =>
-    !s.reversed &&
-    (!start || s.date >= start) &&
-    (!end || s.date <= end)
+  return db.sales.filter(sale =>
+    (!start || sale.date >= start) &&
+    (!end || sale.date <= end)
   );
 }
 
-function generateReport() {
-  const sales = reportData();
-  const revenue = sales.reduce((a,s) => a + number(s.total), 0);
-  const cost = sales.reduce((a,s) => a + number(s.cost), 0);
-  const expenses = db.expenses.filter(x =>
-    (!document.getElementById("report-start").value ||
-      x.date >= document.getElementById("report-start").value) &&
-    (!document.getElementById("report-end").value ||
-      x.date <= document.getElementById("report-end").value)
-  ).reduce((a,x) => a + number(x.amount), 0);
+document.getElementById("generate-report")?.addEventListener("click", () => {
+  const sales = filteredSales();
+  const revenue = sales.reduce((sum, sale) => sum + Number(sale.total || 0), 0);
+  const container = document.getElementById("reports-content");
 
-  const profit = revenue - cost;
+  if (!container) return;
 
-  document.getElementById("reports-content").innerHTML = `
-    <div class="dashboard-grid">
-      <article class="stat-card"><span>Revenue</span><strong>${money(revenue)}</strong></article>
-      <article class="stat-card"><span>Cost of Goods</span><strong>${money(cost)}</strong></article>
-      <article class="stat-card"><span>Gross Profit</span><strong>${money(profit)}</strong></article>
-      <article class="stat-card"><span>Expenses</span><strong>${money(expenses)}</strong></article>
-      <article class="stat-card"><span>Net Profit Estimate</span><strong>${money(profit-expenses)}</strong></article>
-    </div>
-    <h3>Transactions: ${sales.length}</h3>
-    ${sales.map(s => {
-      const p = db.products.find(x => x.id === s.productId);
-      return `<p>${safe(s.date)} — ${safe(p?.name)} — ${money(s.total)}</p>`;
-    }).join("")}`;
-}
-
-document.getElementById("generate-report").addEventListener("click", generateReport);
+  container.innerHTML = `
+    <h3>Sales Report</h3>
+    <p>Number of sales: ${sales.length}</p>
+    <p>Total revenue: ${money(revenue)}</p>
+    <p>Outstanding balance: ${money(
+      sales.reduce((sum, sale) => sum + Number(sale.balance || 0), 0)
+    )}</p>
+  `;
+});
 
 function downloadFile(filename, content, type) {
   const blob = new Blob([content], { type });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
   URL.revokeObjectURL(url);
 }
 
-function csv(rows) {
-  return rows.map(row => row.map(v =>
-    '"' + String(v ?? "").replace(/"/g, '""') + '"'
-  ).join(",")).join("\n");
+function exportCSV(filename, rows) {
+  if (!rows.length) {
+    showMessage("No data to export.");
+    return;
+  }
+
+  const headers = [...new Set(rows.flatMap(row => Object.keys(row)))];
+  const csv = [
+    headers.join(","),
+    ...rows.map(row => headers.map(key =>
+      `"${String(row[key] ?? "").replace(/"/g, '""')}"`
+    ).join(","))
+  ].join("\n");
+
+  downloadFile(filename, "\uFEFF" + csv, "text/csv;charset=utf-8");
 }
 
-document.getElementById("export-report-csv").addEventListener("click", () => {
-  const rows = [["Date","Product","Quantity","Revenue","Cost","Profit"]];
-  reportData().forEach(s => {
-    const p = db.products.find(x => x.id === s.productId);
-    rows.push([s.date, p?.name, s.quantity, s.total, s.cost, s.total-s.cost]);
+document.getElementById("export-report-csv")?.addEventListener("click", () => {
+  exportCSV("mustara-sales-report.csv", filteredSales());
+});
+
+document.getElementById("export-report-pdf")?.addEventListener("click", () => {
+  window.print();
+});
+
+/* =========================================
+   SETTINGS
+========================================= */
+
+const settingsForm = document.getElementById("business-settings-form");
+
+function loadSettings() {
+  if (!settingsForm) return;
+
+  Object.entries(db.settings).forEach(([key, value]) => {
+    if (settingsForm.elements[key]) {
+      settingsForm.elements[key].value = value ?? "";
+    }
   });
-  downloadFile("mustara-report.csv", csv(rows), "text/csv;charset=utf-8");
-});
-
-document.getElementById("export-report-pdf").addEventListener("click", () => window.print());
-
-/* DASHBOARD */
-
-function renderDashboard() {
-  const activeSales = db.sales.filter(s => !s.reversed);
-  const revenue = activeSales.reduce((a,s) => a + number(s.total), 0);
-  const cost = activeSales.reduce((a,s) => a + number(s.cost), 0);
-  const expenses = db.expenses.reduce((a,x) => a + number(x.amount), 0);
-  const debts = activeSales.reduce((a,s) => a + number(s.balance), 0);
-  const stockTotal = db.products.reduce((a,p) => a + stockOf(p.id), 0);
-  const low = db.products.filter(p => stockOf(p.id) <= number(p.minimumStock));
-
-  document.getElementById("total-customers").textContent = db.customers.length;
-  document.getElementById("total-products").textContent = db.products.length;
-  document.getElementById("total-stock").textContent = stockTotal;
-  document.getElementById("total-revenue").textContent = money(revenue);
-  document.getElementById("gross-profit").textContent = money(revenue-cost);
-  document.getElementById("net-profit").textContent = money(revenue-cost-expenses);
-  document.getElementById("customer-debts").textContent = money(debts);
-  document.getElementById("low-stock-count").textContent = low.length;
-
-  document.getElementById("recent-sales").innerHTML =
-    activeSales.slice(-5).reverse().map(s => {
-      const p = db.products.find(x => x.id === s.productId);
-      return `<p>${safe(p?.name)} — ${money(s.total)} — ${safe(s.date)}</p>`;
-    }).join("") || emptyList("No sales yet.");
-
-  document.getElementById("dashboard-stock-alerts").innerHTML =
-    low.map(p => `<p>${safe(p.name)}: ${stockOf(p.id)} remaining</p>`).join("") ||
-    emptyList("No low-stock products.");
 }
 
-/* SETTINGS */
-
-document.getElementById("business-settings-form").addEventListener("submit", e => {
-  e.preventDefault();
-  db.settings = { ...db.settings, ...formData(e.currentTarget) };
-  saveDB();
-  toast("Business settings saved.");
+settingsForm?.addEventListener("submit", event => {
+  event.preventDefault();
+  db.settings = { ...db.settings, ...formData(settingsForm) };
+  saveDatabase();
+  showMessage("Business settings saved.");
 });
 
-/* BACKUP AND RESTORE */
+/* =========================================
+   BACKUP & RESTORE
+========================================= */
 
-document.getElementById("backup-json").addEventListener("click", () => {
-  downloadFile("MUSTARA-backup.json", JSON.stringify(db, null, 2), "application/json");
+document.getElementById("backup-json")?.addEventListener("click", () => {
+  downloadFile(
+    "MUSTARA-backup-" + today() + ".json",
+    JSON.stringify(db, null, 2),
+    "application/json"
+  );
 });
 
-document.getElementById("restore-json").addEventListener("change", async e => {
-  const file = e.target.files[0];
+document.getElementById("restore-json")?.addEventListener("change", event => {
+  const file = event.target.files[0];
   if (!file) return;
 
-  try {
-    const imported = JSON.parse(await file.text());
-    if (!imported || !Array.isArray(imported.customers) ||
-        !Array.isArray(imported.products) ||
-        !Array.isArray(imported.sales)) {
-      throw new Error("Invalid backup");
+  const reader = new FileReader();
+
+  reader.onload = () => {
+    try {
+      const restored = JSON.parse(reader.result);
+
+      const requiredArrays = [
+        "customers", "products", "movements", "sales",
+        "payments", "expenses", "suppliers"
+      ];
+
+      if (!requiredArrays.every(key => Array.isArray(restored[key]))) {
+        throw new Error("Invalid backup structure.");
+      }
+
+      if (!confirm("Restore backup? Current CRM data will be replaced.")) return;
+
+      db = { ...emptyDatabase, ...restored };
+      saveDatabase();
+      loadSettings();
+      showMessage("Backup restored successfully.");
+    } catch {
+      showMessage("Invalid backup file.");
     }
+  };
 
-    if (!confirm("Restore backup? Current browser data will be replaced.")) return;
-
-    db = { ...structuredClone(emptyDB), ...imported };
-    saveDB();
-    toast("Backup restored.");
-  } catch {
-    toast("Invalid backup file.");
-  }
-
-  e.target.value = "";
+  reader.readAsText(file);
+  event.target.value = "";
 });
 
-function exportCSV(type) {
-  const data = db[type] || [];
-  if (!data.length) return toast("No records to export.");
+document.getElementById("export-customers")?.addEventListener("click", () =>
+  exportCSV("mustara-customers.csv", db.customers));
 
-  const keys = [...new Set(data.flatMap(x => Object.keys(x)))];
-  const rows = [keys, ...data.map(x => keys.map(k => x[k]))];
-  downloadFile(`mustara-${type}.csv`, csv(rows), "text/csv;charset=utf-8");
-}
+document.getElementById("export-products")?.addEventListener("click", () =>
+  exportCSV("mustara-products.csv", db.products));
 
-document.getElementById("export-customers").addEventListener("click", () => exportCSV("customers"));
-document.getElementById("export-products").addEventListener("click", () => exportCSV("products"));
-document.getElementById("export-sales").addEventListener("click", () => exportCSV("sales"));
-document.getElementById("export-stock").addEventListener("click", () => exportCSV("movements"));
+document.getElementById("export-sales")?.addEventListener("click", () =>
+  exportCSV("mustara-sales.csv", db.sales));
 
-/* EDIT AND DELETE */
+document.getElementById("export-stock")?.addEventListener("click", () =>
+  exportCSV("mustara-stock.csv", db.movements));
 
-document.addEventListener("click", e => {
-  const edit = e.target.closest("[data-edit]");
-  if (edit) {
-    const type = edit.dataset.edit;
-    const form = document.getElementById(type + "-form");
-    const collection = type === "customer" ? db.customers :
-      type === "product" ? db.products : db.suppliers;
-    const record = collection.find(x => x.id === edit.dataset.id);
-    if (!record) return;
+/* =========================================
+   AI ASSISTANT - LOCAL DEMONSTRATION ONLY
+========================================= */
 
-    form.hidden = false;
-    Object.entries(record).forEach(([key, value]) => {
-      if (form.elements.namedItem(key)) form.elements.namedItem(key).value = value ?? "";
-    });
-    form.scrollIntoView({ behavior: "smooth" });
-  }
+document.getElementById("ai-chat-form")?.addEventListener("submit", event => {
+  event.preventDefault();
 
-  const del = e.target.closest("[data-delete]");
-  if (del) {
-    if (!confirm("Delete this record?")) return;
-
-    const type = del.dataset.delete;
-    const key = type === "customer" ? "customers" :
-      type === "product" ? "products" :
-      type === "supplier" ? "suppliers" : "expenses";
-
-    db[key] = db[key].filter(x => x.id !== del.dataset.id);
-    saveDB();
-    toast("Record deleted.");
-  }
-
-  const reverse = e.target.closest("[data-reverse-sale]");
-  if (reverse) {
-    const sale = db.sales.find(s => s.id === reverse.dataset.reverseSale);
-    if (!sale || sale.reversed) return;
-    if (!confirm("Reverse this sale and return its quantity to stock?")) return;
-
-    sale.reversed = true;
-    sale.reversedAt = new Date().toISOString();
-    saveDB();
-    toast("Sale reversed and stock restored.");
-  }
-});
-
-/* AI PLACEHOLDER */
-
-document.getElementById("ai-chat-form").addEventListener("submit", async e => {
-  e.preventDefault();
   const input = document.getElementById("ai-message");
   const history = document.getElementById("ai-chat-history");
-  const message = input.value.trim();
-  if (!message) return;
+  const question = input.value.trim();
 
-  const user = document.createElement("div");
-  user.className = "chat-message user";
-  user.textContent = message;
-  history.appendChild(user);
+  if (!question || !history) return;
 
-  const reply = document.createElement("div");
-  reply.className = "chat-message bot";
-  reply.textContent =
-    "AI integration has not been connected yet. This assistant will be connected through a secure backend in the next development stage.";
-  history.appendChild(reply);
+  const userMessage = document.createElement("p");
+  userMessage.className = "chat-user";
+  userMessage.textContent = "You: " + question;
+  history.appendChild(userMessage);
 
+  const answer = document.createElement("p");
+  answer.className = "chat-assistant";
+  answer.textContent =
+    "MUSTARA AI is not connected to an AI service yet. " +
+    "This prototype can store CRM information, but it cannot independently analyse your business data using AI.";
+
+  history.appendChild(answer);
   input.value = "";
-  history.scrollTop = history.scrollHeight;
 });
 
-/* APP INITIALIZATION */
+/* =========================================
+   NOTIFICATIONS
+========================================= */
+
+document.getElementById("notification-button")?.addEventListener("click", () => {
+  const lowStock = db.products.filter(item =>
+    Number(item.stock || 0) <= Number(item.minimumStock || 0)
+  );
+
+  const expired = db.products.filter(item =>
+    item.expiryDate && item.expiryDate < today()
+  );
+
+  showMessage(
+    `Low stock products: ${lowStock.length}\nExpired products: ${expired.length}`
+  );
+});
+
+/* =========================================
+   RENDER EVERYTHING
+========================================= */
 
 function renderAll() {
-  renderDashboard();
   renderCustomers();
   renderProducts();
+  renderSelects();
   renderInventory();
   renderSales();
-  renderFinance();
+  renderPayments();
   renderExpenses();
   renderSuppliers();
+  renderDashboard();
+  renderFinance();
   renderMarketing();
+  loadSettings();
 }
 
 renderAll();
-
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(err =>
-      console.error("Service worker registration failed:", err)
-    );
-  });
-}
