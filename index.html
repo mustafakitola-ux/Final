@@ -1,0 +1,608 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#40452F">
+  <meta name="description" content="MUSTARA Beauty Business Management System">
+  <title>MUSTARA CRM | Rooted in Beauty</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+<div id="app">
+
+  <!-- LOGIN -->
+  <section id="login-screen" class="login-screen">
+    <div class="login-card">
+      <h1>MUSTARA</h1>
+      <p>ROOTED IN BEAUTY</p>
+      <h2>Business Login</h2>
+
+      <form id="login-form">
+        <label>Email</label>
+        <input id="login-email" type="email" required placeholder="Owner email">
+
+        <label>Password</label>
+        <input id="login-password" type="password" required placeholder="Password">
+
+        <button type="submit">Sign In</button>
+        <p id="login-error"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- MAIN APPLICATION -->
+  <div id="main-app" hidden>
+
+    <header class="topbar">
+      <div>
+        <h1>MUSTARA</h1>
+        <small>ROOTED IN BEAUTY</small>
+      </div>
+
+      <div class="top-actions">
+        <button id="notification-button" type="button">Notifications</button>
+        <button id="logout-button" type="button">Logout</button>
+      </div>
+    </header>
+
+    <div class="app-layout">
+
+      <!-- NAVIGATION -->
+      <aside class="sidebar">
+        <nav id="main-navigation">
+          <button data-page="dashboard" class="active">Dashboard</button>
+          <button data-page="customers">Customers</button>
+          <button data-page="products">Products</button>
+          <button data-page="inventory">Inventory</button>
+          <button data-page="sales">Sales & POS</button>
+          <button data-page="finance">Finance</button>
+          <button data-page="expenses">Expenses</button>
+          <button data-page="suppliers">Suppliers</button>
+          <button data-page="marketing">Marketing</button>
+          <button data-page="reports">Reports</button>
+          <button data-page="assistant">AI Assistant</button>
+          <button data-page="settings">Settings</button>
+        </nav>
+      </aside>
+
+      <!-- CONTENT -->
+      <main class="main-content">
+
+        <!-- DASHBOARD -->
+        <section id="page-dashboard" class="page">
+          <div class="page-heading">
+            <h2>Business Dashboard</h2>
+            <p>Overview of your beauty business.</p>
+          </div>
+
+          <div class="dashboard-grid">
+            <article class="stat-card">
+              <span>Total Customers</span>
+              <strong id="total-customers">0</strong>
+            </article>
+
+            <article class="stat-card">
+              <span>Total Products</span>
+              <strong id="total-products">0</strong>
+            </article>
+
+            <article class="stat-card">
+              <span>Stock Units</span>
+              <strong id="total-stock">0</strong>
+            </article>
+
+            <article class="stat-card">
+              <span>Sales Revenue</span>
+              <strong id="total-revenue">TZS 0</strong>
+            </article>
+
+            <article class="stat-card">
+              <span>Gross Profit</span>
+              <strong id="gross-profit">TZS 0</strong>
+            </article>
+
+            <article class="stat-card">
+              <span>Net Profit</span>
+              <strong id="net-profit">TZS 0</strong>
+            </article>
+
+            <article class="stat-card">
+              <span>Customer Debts</span>
+              <strong id="customer-debts">TZS 0</strong>
+            </article>
+
+            <article class="stat-card">
+              <span>Low Stock Products</span>
+              <strong id="low-stock-count">0</strong>
+            </article>
+          </div>
+
+          <div class="content-card">
+            <h3>Recent Sales</h3>
+            <div id="recent-sales"></div>
+          </div>
+
+          <div class="content-card">
+            <h3>Low Stock Alerts</h3>
+            <div id="dashboard-stock-alerts"></div>
+          </div>
+        </section>
+
+        <!-- CUSTOMERS -->
+        <section id="page-customers" class="page" hidden>
+          <div class="page-heading">
+            <h2>Customer Management</h2>
+            <button data-open-form="customer-form">Add Customer</button>
+          </div>
+
+          <input id="customer-search" type="search"
+            placeholder="Search customer by name or phone">
+
+          <form id="customer-form" class="data-form" hidden>
+            <h3>Customer Information</h3>
+
+            <input type="hidden" name="id">
+
+            <label>Full Name *</label>
+            <input name="name" required>
+
+            <label>Phone Number *</label>
+            <input name="phone" required>
+
+            <label>Region</label>
+            <input name="region">
+
+            <label>District</label>
+            <input name="district">
+
+            <label>Area</label>
+            <input name="area">
+
+            <label>Registration Date</label>
+            <input name="registrationDate" type="date">
+
+            <label>Customer Source</label>
+            <select name="source">
+              <option value="">Select source</option>
+              <option>WhatsApp</option>
+              <option>Instagram</option>
+              <option>TikTok</option>
+              <option>Facebook</option>
+              <option>Referral</option>
+              <option>Walk-in</option>
+              <option>Other</option>
+            </select>
+
+            <label>Skin Type</label>
+            <select name="skinType">
+              <option value="">Select skin type</option>
+              <option>Oily</option>
+              <option>Dry</option>
+              <option>Combination</option>
+              <option>Normal</option>
+              <option>Sensitive</option>
+            </select>
+
+            <label>Skin Concerns / Problems</label>
+            <textarea name="skinConcerns"
+              placeholder="Acne, dark spots, dryness, sensitivity..."></textarea>
+
+            <label>Hair Type</label>
+            <input name="hairType">
+
+            <label>Hair Concerns / Problems</label>
+            <textarea name="hairConcerns"></textarea>
+
+            <label>Body Skin Concerns</label>
+            <textarea name="bodyConcerns"></textarea>
+
+            <label>Reported Allergies</label>
+            <textarea name="allergies"></textarea>
+
+            <label>Current Products Used</label>
+            <textarea name="currentProducts"></textarea>
+
+            <label>Previous Products Used</label>
+            <textarea name="previousProducts"></textarea>
+
+            <label>Products That Caused Problems</label>
+            <textarea name="problemProducts"></textarea>
+
+            <label>Product Preferences</label>
+            <textarea name="preferences"></textarea>
+
+            <label>Customer Budget (TZS)</label>
+            <input name="budget" type="number" min="0">
+
+            <label>Customer Status</label>
+            <select name="status">
+              <option>New</option>
+              <option>Active</option>
+              <option>Returning</option>
+              <option>VIP</option>
+              <option>Inactive</option>
+              <option>Potential</option>
+            </select>
+
+            <label>Additional Notes</label>
+            <textarea name="notes"></textarea>
+
+            <button type="submit">Save Customer</button>
+            <button type="button" data-cancel-form>Cancel</button>
+          </form>
+
+          <div id="customers-list"></div>
+        </section>
+
+        <!-- PRODUCTS -->
+        <section id="page-products" class="page" hidden>
+          <div class="page-heading">
+            <h2>Product Management</h2>
+            <button data-open-form="product-form">Add Product</button>
+          </div>
+
+          <input id="product-search" type="search"
+            placeholder="Search products">
+
+          <form id="product-form" class="data-form" hidden>
+            <h3>Product Information</h3>
+            <input type="hidden" name="id">
+
+            <label>Product Name *</label>
+            <input name="name" required>
+
+            <label>Brand</label>
+            <input name="brand">
+
+            <label>Category</label>
+            <select name="category">
+              <option>Skincare</option>
+              <option>Body Care</option>
+              <option>Hair Care</option>
+              <option>Cosmetics</option>
+              <option>Accessories</option>
+              <option>Other</option>
+            </select>
+
+            <label>Subcategory</label>
+            <input name="subcategory">
+
+            <label>SKU / Barcode</label>
+            <input name="sku">
+
+            <label>Supplier</label>
+            <input name="supplier">
+
+            <label>Buying Price (TZS)</label>
+            <input name="buyPrice" type="number" min="0" required>
+
+            <label>Selling Price (TZS)</label>
+            <input name="sellPrice" type="number" min="0" required>
+
+            <label>Wholesale Price (TZS)</label>
+            <input name="wholesalePrice" type="number" min="0">
+
+            <label>Opening Stock</label>
+            <input name="openingStock" type="number" min="0" value="0">
+
+            <label>Minimum Stock Level</label>
+            <input name="minimumStock" type="number" min="0" value="5">
+
+            <label>Batch Number</label>
+            <input name="batchNumber">
+
+            <label>Expiry Date</label>
+            <input name="expiryDate" type="date">
+
+            <label>Ingredients / INCI</label>
+            <textarea name="ingredients"></textarea>
+
+            <label>Directions for Use</label>
+            <textarea name="directions"></textarea>
+
+            <label>Warnings</label>
+            <textarea name="warnings"></textarea>
+
+            <label>Quality / Registration Notes</label>
+            <textarea name="qualityNotes"></textarea>
+
+            <label>Product Description</label>
+            <textarea name="description"></textarea>
+
+            <button type="submit">Save Product</button>
+            <button type="button" data-cancel-form>Cancel</button>
+          </form>
+
+          <div id="products-list"></div>
+        </section>
+
+        <!-- INVENTORY -->
+        <section id="page-inventory" class="page" hidden>
+          <div class="page-heading">
+            <h2>Inventory Management</h2>
+          </div>
+
+          <form id="stock-form" class="data-form">
+            <h3>Stock Movement</h3>
+
+            <label>Product</label>
+            <select name="productId" id="stock-product" required></select>
+
+            <label>Movement Type</label>
+            <select name="type">
+              <option value="in">Stock In</option>
+              <option value="out">Stock Out</option>
+              <option value="adjustment">Stock Adjustment</option>
+            </select>
+
+            <label>Quantity</label>
+            <input name="quantity" type="number" min="1" required>
+
+            <label>Reason</label>
+            <input name="reason" required>
+
+            <label>Date</label>
+            <input name="date" type="date" required>
+
+            <button type="submit">Save Movement</button>
+          </form>
+
+          <div id="inventory-list"></div>
+          <div id="stock-movement-history"></div>
+        </section>
+
+        <!-- SALES -->
+        <section id="page-sales" class="page" hidden>
+          <div class="page-heading">
+            <h2>Sales & Point of Sale</h2>
+          </div>
+
+          <form id="sale-form" class="data-form">
+            <h3>Record Sale</h3>
+
+            <label>Customer</label>
+            <select name="customerId" id="sale-customer">
+              <option value="">Walk-in Customer</option>
+            </select>
+
+            <label>Product</label>
+            <select name="productId" id="sale-product" required></select>
+
+            <label>Quantity</label>
+            <input name="quantity" type="number" min="1" required>
+
+            <label>Unit Selling Price (TZS)</label>
+            <input name="unitPrice" type="number" min="0" required>
+
+            <label>Discount (TZS)</label>
+            <input name="discount" type="number" min="0" value="0">
+
+            <label>Payment Method</label>
+            <select name="paymentMethod">
+              <option>Cash</option>
+              <option>M-Pesa</option>
+              <option>Tigo Pesa</option>
+              <option>Airtel Money</option>
+              <option>Bank</option>
+              <option>Credit</option>
+            </select>
+
+            <label>Amount Paid (TZS)</label>
+            <input name="amountPaid" type="number" min="0" required>
+
+            <label>Sale Date</label>
+            <input name="date" type="date" required>
+
+            <label>Notes</label>
+            <textarea name="notes"></textarea>
+
+            <button type="submit">Complete Sale</button>
+          </form>
+
+          <div id="sales-list"></div>
+        </section>
+
+        <!-- FINANCE -->
+        <section id="page-finance" class="page" hidden>
+          <h2>Finance Management</h2>
+          <div id="finance-summary"></div>
+
+          <form id="payment-form" class="data-form">
+            <h3>Record Customer Payment</h3>
+
+            <label>Customer</label>
+            <select name="customerId" id="payment-customer" required></select>
+
+            <label>Amount Paid (TZS)</label>
+            <input name="amount" type="number" min="1" required>
+
+            <label>Payment Method</label>
+            <select name="method">
+              <option>Cash</option>
+              <option>M-Pesa</option>
+              <option>Tigo Pesa</option>
+              <option>Airtel Money</option>
+              <option>Bank</option>
+            </select>
+
+            <label>Date</label>
+            <input name="date" type="date" required>
+
+            <button type="submit">Save Payment</button>
+          </form>
+
+          <div id="payments-list"></div>
+        </section>
+
+        <!-- EXPENSES -->
+        <section id="page-expenses" class="page" hidden>
+          <h2>Business Expenses</h2>
+
+          <form id="expense-form" class="data-form">
+            <label>Expense Name</label>
+            <input name="name" required>
+
+            <label>Category</label>
+            <select name="category">
+              <option>Transport</option>
+              <option>Marketing</option>
+              <option>Packaging</option>
+              <option>Rent</option>
+              <option>Utilities</option>
+              <option>Other</option>
+            </select>
+
+            <label>Amount (TZS)</label>
+            <input name="amount" type="number" min="1" required>
+
+            <label>Date</label>
+            <input name="date" type="date" required>
+
+            <label>Notes</label>
+            <textarea name="notes"></textarea>
+
+            <button type="submit">Save Expense</button>
+          </form>
+
+          <div id="expenses-list"></div>
+        </section>
+
+        <!-- SUPPLIERS -->
+        <section id="page-suppliers" class="page" hidden>
+          <h2>Supplier Management</h2>
+
+          <form id="supplier-form" class="data-form">
+            <input type="hidden" name="id">
+
+            <label>Supplier Name</label>
+            <input name="name" required>
+
+            <label>Phone Number</label>
+            <input name="phone">
+
+            <label>Location</label>
+            <input name="location">
+
+            <label>Products Supplied</label>
+            <textarea name="products"></textarea>
+
+            <label>Payment Notes</label>
+            <textarea name="paymentNotes"></textarea>
+
+            <button type="submit">Save Supplier</button>
+          </form>
+
+          <div id="suppliers-list"></div>
+        </section>
+
+        <!-- MARKETING -->
+        <section id="page-marketing" class="page" hidden>
+          <h2>Marketing & Customer Retention</h2>
+
+          <div class="content-card">
+            <h3>Customer Segments</h3>
+            <div id="customer-segments"></div>
+          </div>
+
+          <div class="content-card">
+            <h3>Marketing Message</h3>
+            <textarea id="marketing-message"
+              placeholder="Write your customer message"></textarea>
+
+            <button id="prepare-marketing-message" type="button">
+              Prepare WhatsApp Message
+            </button>
+          </div>
+
+          <div id="marketing-followups"></div>
+        </section>
+
+        <!-- REPORTS -->
+        <section id="page-reports" class="page" hidden>
+          <h2>Business Reports</h2>
+
+          <label>Start Date</label>
+          <input type="date" id="report-start">
+
+          <label>End Date</label>
+          <input type="date" id="report-end">
+
+          <button id="generate-report" type="button">Generate Report</button>
+
+          <div id="reports-content"></div>
+
+          <button id="export-report-csv" type="button">Export CSV</button>
+          <button id="export-report-pdf" type="button">Print / Save PDF</button>
+        </section>
+
+        <!-- AI ASSISTANT -->
+        <section id="page-assistant" class="page" hidden>
+          <h2>MUSTARA AI Assistant</h2>
+
+          <div class="content-card">
+            <p>Private business assistant for the owner.</p>
+
+            <div id="ai-chat-history"></div>
+
+            <form id="ai-chat-form">
+              <textarea id="ai-message"
+                placeholder="Ask about customers, products, sales or business..."
+                required></textarea>
+
+              <button type="submit">Send Message</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- SETTINGS -->
+        <section id="page-settings" class="page" hidden>
+          <h2>Settings & Data Management</h2>
+
+          <div class="content-card">
+            <h3>Business Information</h3>
+
+            <form id="business-settings-form">
+              <label>Business Name</label>
+              <input name="businessName" value="MUSTARA">
+
+              <label>Tagline</label>
+              <input name="tagline" value="Rooted in Beauty">
+
+              <label>Business Phone</label>
+              <input name="phone">
+
+              <label>Business Email</label>
+              <input name="email" type="email">
+
+              <button type="submit">Save Settings</button>
+            </form>
+          </div>
+
+          <div class="content-card">
+            <h3>Backup and Restore</h3>
+
+            <button id="backup-json" type="button">Download JSON Backup</button>
+
+            <label>Restore JSON Backup</label>
+            <input id="restore-json" type="file" accept=".json">
+
+            <button id="export-customers" type="button">Export Customers CSV</button>
+            <button id="export-products" type="button">Export Products CSV</button>
+            <button id="export-sales" type="button">Export Sales CSV</button>
+            <button id="export-stock" type="button">Export Stock CSV</button>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
